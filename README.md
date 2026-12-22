@@ -7,6 +7,27 @@ REJECT memos where every number traces to an endpoint and timestamp.
 
 Data by Coingecko API
 
+## The problem
+
+Solana token research is full of unsupported claims: screenshots without
+sources, scores without inputs, and "safe" labels with no evidence behind
+them. Checking a token by hand means stitching together holder distribution,
+mint and freeze authority, honeypot status, pool liquidity, and trading
+activity from several endpoints, then remembering which number came from
+where and when.
+
+GHOST Sentinel Scout automates that check as a read-only pipeline. Every
+value in the memo carries the endpoint it came from and the time it was
+fetched, the risk score is deterministic (same evidence, same score), and a
+verifier gate refuses to publish claims the evidence does not support. The
+output is a PASS / WATCH / REJECT memo a reviewer can audit line by line.
+
+## Requirements
+
+- Python 3.10 or newer. Standard library only, no packages to install.
+- A CoinGecko API key for live runs (your own key, in your environment).
+  The offline fixture and the test suite need no key and no network.
+
 ## What it does
 
 - Fetches token info, holder distribution, mint and freeze authority, honeypot
@@ -21,6 +42,18 @@ Data by Coingecko API
 - Renders a grounded memo with CoinGecko attribution.
 
 It does not trade, sign, connect a wallet, move funds, or predict price.
+
+## Verdicts
+
+- **PASS** — no hard blockers and the deterministic risk score clears the
+  threshold on the evidence fetched.
+- **WATCH** — no hard blocker, but risk reasons (thin liquidity, holder
+  concentration, sharp movement, and similar) need a human look.
+- **REJECT** — a hard blocker is present, for example a honeypot flag or
+  missing liquidity data. Unknown security status is never treated as safe.
+
+A verdict is a due-diligence summary of the fetched evidence at that
+timestamp, not financial advice and not a prediction.
 
 ## Run offline fixture
 
@@ -74,6 +107,21 @@ Data by Coingecko API appears wherever data is shown.
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+The suite runs fully offline against `fixtures/sample-token.json` and covers
+the fixture PASS path, honeypot and missing-liquidity REJECT paths, the
+verifier blocking unsupported claims, pool selection preferring real
+activity over a spoofed reserve, liquidity-turnover calibration, watchlist
+parsing/rendering, and HTML demo attribution. Expected result: 8 tests, OK.
+
+## Limitations
+
+- Solana only. Other networks are out of scope.
+- Live quality depends on CoinGecko onchain coverage for the token; missing
+  fields are reported as unknown or missing, never filled in.
+- The score is a deterministic heuristic over the fetched evidence, not an
+  audit of the token contract and not a guarantee about future behavior.
+- Fixture and demo pages are labelled snapshots, not live data.
 
 ## How CoinGecko API is used
 
